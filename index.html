@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sistema Integrado - Trailer</title>
+    <style>
+        /* --- ESTILOS GERAIS E NAVEGAÇÃO --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            background-color: #000; 
+            color: #fff; 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            padding-bottom: 70px; /* Espaço para o menu inferior */
+        }
+
+        /* Container de visualização */
+        .view { display: none; padding: 15px; animation: fadeIn 0.3s ease; }
+        .view.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Menu Inferior Estilo App */
+        .tab-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: #111;
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0;
+            border-top: 2px solid #333;
+            z-index: 9999;
+        }
+
+        .tab-item {
+            background: none;
+            border: none;
+            color: #777;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            font-weight: bold;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+
+        .tab-item.active { color: #ffc107; }
+        .tab-item i { font-size: 1.4rem; }
+
+        /* --- INTEGRAÇÃO DE ESTILOS ESPECÍFICOS --- */
+        /* Reutilizando e adaptando os estilos que você enviou */
+        header { text-align: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #ffc107; }
+        h1 { font-size: 1.2rem; color: #ffc107; text-transform: uppercase; }
+        
+        /* Estilos Comuns de Inputs e Cards */
+        input, select { width: 100%; padding: 12px; background: #222; border: 1px solid #444; color: #fff; border-radius: 8px; margin-bottom: 10px; }
+        .card-custom { background: #111; border: 1px solid #333; border-radius: 10px; padding: 15px; margin-bottom: 15px; }
+        .btn-main { border: none; padding: 15px; border-radius: 8px; font-weight: bold; width: 100%; cursor: pointer; text-transform: uppercase; }
+
+        /* Site A Specifics */
+        .status-pendente { border-left: 8px solid #ffc107; background: #1a1600; }
+        .status-pronto { border-left: 8px solid #28a745; background: #051405; }
+        .quantidade { font-size: 1.2rem; font-weight: bold; margin: 0 10px; color: #ffc107; }
+
+        /* Site B Specifics */
+        .item-novo { background: #1a1a1a; border-left: 5px solid #ffc107; padding: 8px; margin: 5px 0; font-weight: bold; }
+        .item-antigo { color: #555; text-decoration: line-through; font-size: 0.9rem; }
+
+        /* Site C Specifics */
+        table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        th, td { padding: 8px; border-bottom: 1px solid #333; text-align: left; }
+        .btn-excluir { background: #444; color: white; border: none; padding: 4px; border-radius: 3px; font-size: 0.6rem; }
+    </style>
+</head>
+<body>
+
+    <section id="view-pedidos" class="view active">
+        <header><h1>🛒 Pedidos</h1></header>
+        <div id="aviso-edicao" style="display:none; background:#d32f2f; text-align:center; padding:5px; font-weight:bold;">MODO EDIÇÃO</div>
+        <input type="hidden" id="pedido-id-edicao">
+        <input type="text" id="nome-cliente" placeholder="NOME DO CLIENTE/MESA">
+
+        <div id="lista-cardapio">
+            <div class="card-custom">
+                <div style="display:flex; justify-content:space-between">
+                    <span><strong>X-Burguer</strong><br><small>R$ 16,00</small></span>
+                    <div>
+                        <button onclick="removerItem('X-burguer')" style="padding:5px 10px">-</button>
+                        <span id="qtd-X-burguer" class="quantidade">0</span>
+                        <button onclick="addItem('X-burguer', 16)" style="padding:5px 10px">+</button>
+                    </div>
+                </div>
+                <input type="text" id="obs-X-burguer" placeholder="Obs..." style="margin-top:5px; font-size:0.8rem">
+            </div>
+            <p style="text-align:center; font-size:0.7rem; color:#666">... demais itens do cardápio ...</p>
+        </div>
+
+        <div class="card-custom" style="background:#1a1a1a; border: 1px dashed #ffc107">
+            <h3 style="color:#ffc107; font-size:0.9rem; margin-bottom:10px">CONTAS ABERTAS</h3>
+            <div id="lista-consumo"></div>
+        </div>
+
+        <div style="background:#222; padding:15px; border-radius:10px; margin-top:10px">
+            <div id="total" style="font-size:1.2rem; font-weight:bold; color:#ffc107; margin-bottom:10px">Total: R$ 0,00</div>
+            <button id="enviar" class="btn-main" style="background:#4caf50; color:#fff" onclick="finalizarPedido()">Lançar Pedido</button>
+        </div>
+    </section>
+
+    <section id="view-cozinha" class="view">
+        <header><h1>👨‍🍳 Cozinha</h1></header>
+        <div id="lista-pedidos-cozinha"></div>
+    </section>
+
+    <section id="view-estoque" class="view">
+        <header><h1>📦 Estoque</h1></header>
+        <div class="card-custom">
+            <h2>Entrada</h2>
+            <input type="text" id="nome-entrada" placeholder="Produto">
+            <div style="display:flex; gap:10px">
+                <input type="number" id="qtd-entrada" placeholder="Qtd">
+                <input type="number" id="custo-entrada" placeholder="R$ Pago">
+            </div>
+            <button class="btn-main" style="background:#10b981; color:#fff" onclick="registrarMovimentacao('entrada')">Comprar</button>
+        </div>
+
+        <div class="card-custom">
+            <table id="tabela-estoque">
+                <thead><tr><th>Item</th><th>Qtd</th><th>Custo U.</th></tr></thead>
+                <tbody id="corpo-tabela"></tbody>
+            </table>
+        </div>
+        
+        <div class="card-custom" style="text-align:center">
+            <small>Faturamento do Dia</small>
+            <div id="faturamento-dia" style="font-size:1.5rem; color:#4caf50; font-weight:bold">R$ 0,00</div>
+            <button onclick="abrirRelatorio()" style="background:none; border:1px solid #444; color:#aaa; padding:5px; margin-top:10px; border-radius:5px">Ver Relatório / Fechar Dia</button>
+        </div>
+    </section>
+
+    <nav class="tab-bar">
+        <button class="tab-item active" onclick="switchView('view-pedidos', this)">
+            <i>🛒</i><span>Pedidos</span>
+        </button>
+        <button class="tab-item" onclick="switchView('view-cozinha', this)">
+            <i>👨‍🍳</i><span>Cozinha</span>
+        </button>
+        <button class="tab-item" onclick="switchView('view-estoque', this)">
+            <i>📦</i><span>Estoque</span>
+        </button>
+    </nav>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, push, onValue, remove, update, set, get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyA0dHn3SXaO1Vc5cnovA7rddJN0WNrpi4k",
+            authDomain: "cardapio-restaurante-df665.firebaseapp.com",
+            databaseURL: "https://cardapio-restaurante-df665-default-rtdb.firebaseio.com/",
+            projectId: "cardapio-restaurante-df665",
+            storageBucket: "cardapio-restaurante-df665.firebasestorage.app",
+            messagingSenderId: "205272470692",
+            appId: "1:205272470692:web:1cfc7c7d084887a3fe4231"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // --- LÓGICA DE NAVEGAÇÃO ---
+        window.switchView = (viewId, btn) => {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+            btn.classList.add('active');
+        };
+
+        // --- LÓGICA UNIFICADA (Site A, B e C) ---
+        let carrinhoAtual = {};
+        let itensConsumidos = {};
+
+        // Funções Site A
+        window.addItem = (n, p) => { 
+            if(!carrinhoAtual[n]) carrinhoAtual[n] = {qtd:0, preco:p}; 
+            carrinhoAtual[n].qtd++; 
+            atualizarUI(); 
+        };
+        window.removerItem = (n) => { 
+            if(carrinhoAtual[n]?.qtd > 0){ 
+                carrinhoAtual[n].qtd--; 
+                if(carrinhoAtual[n].qtd === 0) delete carrinhoAtual[n]; 
+            } 
+            atualizarUI(); 
+        };
+
+        function atualizarUI() {
+            let subtotal = 0;
+            document.querySelectorAll('.quantidade').forEach(span => {
+                const id = span.id.replace('qtd-', '');
+                span.innerText = carrinhoAtual[id] ? carrinhoAtual[id].qtd : 0;
+            });
+            for(let id in carrinhoAtual) subtotal += (carrinhoAtual[id].qtd * carrinhoAtual[id].preco);
+            document.getElementById('total').innerText = `Total: R$ ${subtotal.toFixed(2)}`;
+        }
+
+        window.finalizarPedido = function() {
+            const idEd = document.getElementById('pedido-id-edicao').value;
+            const cli = document.getElementById('nome-cliente').value;
+            if(!cli) return alert("Nome do cliente?");
+            
+            let dadosDetaFinal = idEd ? { ...itensConsumidos } : {};
+            Object.keys(dadosDetaFinal).forEach(k => dadosDetaFinal[k].novo = false);
+
+            for(let id in carrinhoAtual) {
+                const obs = document.getElementById(`obs-${id}`)?.value || "";
+                dadosDetaFinal[`${id}_${Date.now()}`] = { 
+                    nome: id.replace(/-/g, ' '), qtd: carrinhoAtual[id].qtd, 
+                    preco: carrinhoAtual[id].preco, obs: obs, novo: true 
+                };
+            }
+
+            let textoTotal = "";
+            let valorFinal = 0;
+            Object.values(dadosDetaFinal).forEach(it => {
+                textoTotal += `${it.qtd}x ${it.nome}${it.obs ? ' ('+it.obs+')' : ''}\n`;
+                valorFinal += (it.qtd * it.preco);
+            });
+
+            const payload = { cliente: cli, itens: textoTotal, itensDeta: dadosDetaFinal, total: valorFinal.toFixed(2), notificar: true };
+            const action = idEd ? update(ref(db, `pedidos/${idEd}`), payload) : push(ref(db, 'pedidos'), payload);
+            
+            action.then(() => {
+                alert("Sucesso!");
+                location.reload();
+            });
+        };
+
+        // Renderização em tempo real (Pedidos e Cozinha)
+        onValue(ref(db, 'pedidos'), (snapshot) => {
+            const pedidos = snapshot.val() || {};
+            const containerA = document.getElementById('lista-consumo');
+            const containerB = document.getElementById('lista-pedidos-cozinha');
+            containerA.innerHTML = ""; containerB.innerHTML = "";
+
+            Object.keys(pedidos).forEach(id => {
+                const p = pedidos[id];
+                // Render Site A
+                const cardA = document.createElement('div');
+                cardA.className = `card-custom ${p.notificar ? 'status-pendente' : 'status-pronto'}`;
+                cardA.innerHTML = `<strong>${p.cliente}</strong><br><small>${p.itens}</small><br><strong>R$ ${p.total}</strong>
+                <button onclick="window.receberERegistrar('${id}', ${p.total}, '${p.cliente}')" style="float:right; background:#4caf50; border:none; color:white; padding:5px; border-radius:5px">Fechar</button>`;
+                containerA.appendChild(cardA);
+
+                // Render Site B
+                const cardB = document.createElement('div');
+                cardB.className = 'card-custom';
+                let itensHtml = "";
+                Object.values(p.itensDeta || {}).forEach(it => {
+                    itensHtml += `<div class="${it.novo ? 'item-novo' : 'item-antigo'}">${it.qtd}x ${it.nome} ${it.obs ? '('+it.obs+')' : ''}</div>`;
+                });
+                cardB.innerHTML = `<strong>📍 ${p.cliente}</strong>${itensHtml}
+                <button class="btn-main" style="background:#28a745; margin-top:10px" onclick="window.marcarPronto('${id}')">Pronto</button>`;
+                containerB.appendChild(cardB);
+            });
+        });
+
+        // Funções Site B
+        window.marcarPronto = async (id) => {
+            const snap = await get(ref(db, `pedidos/${id}/itensDeta`));
+            const itens = snap.val();
+            if(itens) {
+                Object.keys(itens).forEach(k => itens[k].novo = false);
+                update(ref(db, `pedidos/${id}`), { itensDeta: itens, notificar: false });
+            }
+        };
+
+        // Funções Site C (Estoque Simplificado)
+        window.registrarMovimentacao = async (tipo) => {
+            const nome = document.getElementById('nome-entrada').value;
+            const qtd = parseFloat(document.getElementById('qtd-entrada').value);
+            const custo = parseFloat(document.getElementById('custo-entrada').value) || 0;
+            if(!nome || !qtd) return;
+
+            const pRef = ref(db, `estoque_permanente/${nome}`);
+            const pSnap = await get(pRef);
+            let pData = pSnap.exists() ? pSnap.val() : { saldo: 0, custoTotalAcumulado: 0, qtdCompradaHistorica: 0 };
+            
+            pData.saldo += qtd;
+            pData.custoTotalAcumulado += custo;
+            pData.qtdCompradaHistorica += qtd;
+            
+            await update(pRef, pData);
+            alert("Estoque Atualizado!");
+        };
+
+        onValue(ref(db, 'estoque_permanente'), (snapshot) => {
+            const estoque = snapshot.val() || {};
+            const corpo = document.getElementById('corpo-tabela');
+            corpo.innerHTML = "";
+            Object.keys(estoque).forEach(nome => {
+                const p = estoque[nome];
+                const custoM = p.qtdCompradaHistorica > 0 ? (p.custoTotalAcumulado / p.qtdCompradaHistorica) : 0;
+                corpo.innerHTML += `<tr><td>${nome}</td><td>${p.saldo}</td><td>R$ ${custoM.toFixed(2)}</td></tr>`;
+            });
+        });
+
+        onValue(ref(db, 'historico_vendas/faturamento_total'), (snap) => {
+            document.getElementById('faturamento-dia').innerText = `R$ ${parseFloat(snap.val() || 0).toFixed(2)}`;
+        });
+        
+        // Função auxiliar para fechar conta do Site A e somar no Site C
+        window.receberERegistrar = async (id, valor, cliente) => {
+            if(confirm(`Fechar conta de ${cliente}?`)) {
+                const fRef = ref(db, 'historico_vendas/faturamento_total');
+                const fSnap = await get(fRef);
+                await set(fRef, (parseFloat(fSnap.val() || 0) + parseFloat(valor)));
+                await remove(ref(db, `pedidos/${id}`));
+            }
+        };
+
+    </script>
+</body>
+</html>
